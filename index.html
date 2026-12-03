@@ -192,12 +192,12 @@ footer{margin-top:40px;padding:22px 0 80px;border-top:1px solid var(--line);colo
 
 <section id="tableau" aria-labelledby="t-tab">
   <h2 id="t-tab">Tableau de bord</h2>
-  <p class="sub">Où en est chaque établissement, projet par projet. Le tableau se met à jour après chaque validation.</p>
+  <p class="sub">Où en est chaque établissement, projet par projet : inscription, puis lien déposé (article ou vidéo).</p>
   <div class="legend" id="legend"></div>
   <div class="tablebox"><table>
     <thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody>
   </table></div>
-  <p class="note"><span data-pts>Maquette : les statuts et points affichés sont ceux de l'édition 2026, à titre d'exemple.</span><span data-nopts>Le tableau est vide pour l'instant : il se remplira au fil des inscriptions 2027.</span></p>
+  <p class="note"><span data-pts>Maquette : les statuts et points affichés sont ceux de l'édition 2026, à titre d'exemple.</span><span data-nopts id="maj">Le tableau se remplit au fil des inscriptions 2027.</span></p>
 </section>
 
 <section id="fiche" aria-labelledby="t-fiche">
@@ -268,7 +268,8 @@ const CONFIG = {
   dateLimite: "2026-12-15",          // date limite d'inscription
   contact: "ligue-sportive-amlasud@mermoz.edu.ar",
   formulaire: "https://docs.google.com/forms/d/e/1FAIpQLSfaUK-dbn2TqKBK8m08CscoHGsSrRps6_sh61tkD8mFQQjGrQ/viewform",                    // formulaire unique : projets, commission sport scolaire, dépôt de lien
-  dateLimiteCSS: "2026-12-15"        // date limite de candidature à la commission
+  dateLimiteCSS: "2026-12-15",       // date limite de candidature à la commission
+  tableauCSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vSWc7p_VPV9U3px2q9DTRUL9n4LU07PSWEVHKFUaSuGE0ZaRWV4HRYM8J2aV3vnQpaW1_VY02WvOJEP/pub?gid=108&single=true&output=csv"                     // lien CSV de l'onglet « Vue d'ensemble » publié sur le Web (Fichier > Partager > Publier sur le Web)
 };
 const CHALLENGES = [
  {id:"c0", num:"Challenge 0", titre:"Développe ton AS", pour:"Tous les établissements", ouvert:null, max:15,
@@ -328,7 +329,7 @@ const ETABS = [
 ];
 /* ====== Fin de la partie à modifier ====== */
 
-const ST = {v:["Validé","p-ok"], p:["A participé","p-ok"], j:["JO certifiés","p-info"], r:["Sans référent","p-crit"], b:["Bilan reçu","p-info"], i:["Inscrit","p-wait"], n:["Ne participe pas","p-off"], "":["—","p-off"]};
+const ST = {l:["Lien déposé","p-ok"], v:["Validé","p-ok"], p:["A participé","p-ok"], j:["JO certifiés","p-info"], r:["Sans référent","p-crit"], b:["Bilan reçu","p-info"], i:["Inscrit","p-wait"], n:["Ne participe pas","p-off"], "":["—","p-off"]};
 const fmt = d => new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
 const ouvertes = new Date() <= new Date(CONFIG.dateLimite+"T23:59:59");
 const el = (t,c,h) => {const e=document.createElement(t); if(c) e.className=c; if(h!=null) e.innerHTML=h; return e;};
@@ -441,20 +442,41 @@ CHALLENGES.forEach(c => {
 });
 
 const legend = document.getElementById("legend");
-const LIGNES = CONFIG.afficherPoints ? ETABS : ETABS.map(e => [e[0], {}, 0]);
-(CONFIG.afficherPoints ? ["v","p","j","b","i","n","r"].filter(k => ETABS.some(e => Object.values(e[1]).includes(k))) : ["i","b","v","n"]).forEach(k => legend.appendChild(el("span","pill "+ST[k][1],ST[k][0])));
+const COLS = CONFIG.afficherPoints ? CHALLENGES : CHALLENGES.filter(c => c.id !== "c0");
+(CONFIG.afficherPoints ? ["v","p","j","b","i","n","r"].filter(k => ETABS.some(e => Object.values(e[1]).includes(k))) : ["i","l"]).forEach(k => legend.appendChild(el("span","pill "+ST[k][1],ST[k][0])));
 const thead = document.getElementById("thead");
 thead.appendChild(el("th",null,"Établissement"));
-CHALLENGES.forEach(c => thead.appendChild(el("th",null,(c.num==="Défis"?"Défis des Jeux":c.num)+"<br><span class=\"max\">"+(c.id==="ec"?"":c.titre)+(CONFIG.afficherPoints&&c.max?" · "+c.max+" pts max":"")+"</span>")));
+COLS.forEach(c => thead.appendChild(el("th",null,(c.num==="Défis"?"Défis des Jeux":c.num)+"<br><span class=\"max\">"+(c.id==="ec"?"":c.titre)+(CONFIG.afficherPoints&&c.max?" · "+c.max+" pts max":"")+"</span>")));
 if (CONFIG.afficherPoints) thead.appendChild(el("th","tot","Points<br><span class=\"max\">sur "+CHALLENGES.reduce((t,c)=>t+(c.max||0),0)+"</span>"));
 const tbody = document.getElementById("tbody");
-LIGNES.slice().sort((a,b)=>CONFIG.afficherPoints ? b[2]-a[2] : a[0].localeCompare(b[0],"fr")).forEach(([nom,s,pts]) => {
-  const tr = el("tr");
-  tr.appendChild(el("td",null,"<strong>"+nom+"</strong>"));
-  CHALLENGES.forEach(c => { const k = s[c.id]||""; const td = el("td"); td.appendChild(el("span",k?"pill "+ST[k][1]:"",ST[k][0])); tr.appendChild(td); });
-  if (CONFIG.afficherPoints) tr.appendChild(el("td","tot",pts));
-  tbody.appendChild(tr);
-});
+const dessiner = lignes => {
+  tbody.innerHTML = "";
+  lignes.slice().sort((a,b)=>CONFIG.afficherPoints ? b[2]-a[2] : a[0].localeCompare(b[0],"fr")).forEach(([nom,s,pts]) => {
+    const tr = el("tr");
+    tr.appendChild(el("td",null,"<strong>"+nom+"</strong>"));
+    COLS.forEach(c => { const k = s[c.id]||""; const td = el("td"); td.appendChild(el("span",k?"pill "+ST[k][1]:"",ST[k][0])); tr.appendChild(td); });
+    if (CONFIG.afficherPoints) tr.appendChild(el("td","tot",pts));
+    tbody.appendChild(tr);
+  });
+};
+dessiner(CONFIG.afficherPoints ? ETABS : ETABS.map(e => [e[0], {}, 0]));
+/* Lecture automatique de l'onglet « Vue d'ensemble » publié en CSV (colonnes : établissement, challenges 1 à 4, défis, échecs). */
+const lireCSV = t => { const out=[]; let row=[], cell="", q=false;
+  for (let i=0;i<t.length;i++){ const ch=t[i];
+    if (q){ if (ch==='"'){ if (t[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=ch; }
+    else if (ch==='"') q=true; else if (ch===','){row.push(cell);cell="";} else if (ch==='\n'){row.push(cell);out.push(row);row=[];cell="";} else if (ch!=='\r') cell+=ch; }
+  if (cell||row.length){row.push(cell);out.push(row);} return out; };
+const statut = v => { v=(v||"").toLowerCase(); return v.includes("lien") ? "l" : v.includes("inscrit") ? "i" : ""; };
+if (CONFIG.tableauCSV && !CONFIG.afficherPoints) {
+  fetch(CONFIG.tableauCSV, {cache:"no-store"}).then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => {
+    const rows = lireCSV(t), h = rows.findIndex(r => (r[0]||"").trim() === "Établissement");
+    if (h < 0) throw 0;
+    const ids = ["c1","c2","c3","c4","dj","ec"], lignes = [];
+    for (const r of rows.slice(h+1)) { const nom=(r[0]||"").trim(); if (!nom || nom==="Établissements") continue;
+      const s={}; ids.forEach((id,j)=>{ const k=statut(r[j+1]); if(k) s[id]=k; }); lignes.push([nom,s,0]); }
+    if (lignes.length) { dessiner(lignes); const m=document.getElementById("maj"); if (m) m.textContent = "Mis à jour automatiquement à partir des réponses au formulaire."; }
+  }).catch(() => {});
+}
 montrer();
 </script>
 </body>
