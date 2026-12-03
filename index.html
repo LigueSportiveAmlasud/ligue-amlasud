@@ -88,6 +88,13 @@ th.tot{text-align:right}
 .legend{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .note{font-size:.85rem;color:var(--muted);margin:10px 0 0}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.reu{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.reu .jour{font-family:var(--display);font-weight:800;font-size:1.6rem;color:var(--date);line-height:1.1}
+.reu .heure{font-weight:700}
+.reu .local{font-size:.88rem;color:var(--muted)}
+.reu .passe{opacity:.6}
+.zoom dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}
+.zoom dt{color:var(--muted)} .zoom dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
 footer{margin-top:40px;padding:22px 0 80px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -101,7 +108,7 @@ footer{margin-top:40px;padding:22px 0 80px;border-top:1px solid var(--line);colo
 </div></header>
 <div class="menubar"><div class="wrap">
   <nav class="jump" id="menu" aria-label="Menu">
-    <a class="rouge" href="#css">Postuler à la commission</a><a href="#projets">Les projets</a><a href="#label">Label Génération 2030</a><a href="#tableau">Tableau de bord</a><a href="#contacts">Contacts</a><a href="#calendrier">Calendrier sportif</a>
+    <a class="rouge" href="#css">Postuler à la commission</a><a href="#projets">Les projets</a><a href="#label">Label Génération 2030</a><a href="#tableau">Tableau de bord</a><a href="#reunions">Réunions</a><a href="#contacts">Contacts</a><a href="#calendrier">Calendrier sportif</a>
   </nav>
 </div></div>
 
@@ -219,6 +226,17 @@ footer{margin-top:40px;padding:22px 0 80px;border-top:1px solid var(--line);colo
   <p class="sub">Les dates de l'année de la ligue. Le menu reste en haut de la page pour revenir aux projets.</p>
   <div id="cal-zone"></div>
 </section>
+<section id="reunions" aria-labelledby="t-reu">
+  <h2 id="t-reu">Réunions</h2>
+  <p class="sub">Les réunions à distance de la ligue, à 17 h 30, heure de Buenos Aires. L'heure chez vous est indiquée sous chaque date.</p>
+  <div class="reu" id="reu-liste"></div>
+  <div class="card zoom" style="margin-top:16px">
+    <h3>Se connecter</h3>
+    <p>Le même lien sert pour toutes les réunions jusqu'au 31 juillet 2027. Le lien des réunions suivantes sera précisé ici.</p>
+    <dl><dt>ID de réunion</dt><dd id="zoom-id"></dd><dt>Code secret</dt><dd id="zoom-code"></dd></dl>
+    <div class="actions"><a class="btn primary" id="zoom-lien" href="#" target="_blank" rel="noopener">Participer à la réunion Zoom</a></div>
+  </div>
+</section>
 <section id="contacts" aria-labelledby="t-contacts">
   <h2 id="t-contacts">Contacts</h2>
   <div class="two" style="margin-top:14px">
@@ -285,6 +303,13 @@ const CHALLENGES = [
   valider:["Pas encore de référent échecs dans l'établissement : inscrivez son nom avec le formulaire.","Référent déjà désigné : il crée l'équipe de l'établissement sur Lichess, crée un groupe et y inscrit ses élèves.","Les élèves font alors partie de l'équipe Amlasud et de l'équipe de l'établissement."],
   quand:"Tournois tout au long de l'année", lien:{t:"Ouvrir Lichess", u:"https://lichess.org"}}
 ];
+/* Réunions : date, heure de Buenos Aires (UTC-3), titre. Le lien Zoom vaut jusqu'au 31 juillet 2027. */
+const ZOOM = {lien:"https://zoom.us/j/5171458693", id:"517 145 8693", code:"723486", valableJusquau:"2027-07-31"};
+const REUNIONS = [
+ {date:"2027-03-03", heure:"17:30", titre:"Début enseignement : EPS et sécurité"},
+ {date:"2027-03-10", heure:"17:30", titre:"Lancement des activités de la ligue"},
+ {date:"2027-06-02", heure:"17:30", titre:"Suivi des activités de la ligue"}
+];
 /* Statuts : v = validé, p = a participé, j = JO certifiés, r = sans référent, b = bilan reçu, i = inscrit, n = ne participe pas, "" = non inscrit */
 const ETABS = [
  ["Buenos Aires",{c0:"v",c1:"j",c2:"i",c3:"n",c4:"i",dj:"p"},31],
@@ -316,7 +341,32 @@ document.getElementById("d-css").textContent = fmt(CONFIG.dateLimiteCSS);
 const btnCss = document.getElementById("btn-css");
 if (CONFIG.formulaire) btnCss.href = "#formulaire";
 else btnCss.addEventListener("click", e => { e.preventDefault(); document.getElementById("todo-css").textContent = "Maquette : ce formulaire n'est pas encore branché."; });
-const VUES = ["css","projets","formulaire","calendrier","label","tableau","fiche","contacts"];
+const VUES = ["css","projets","formulaire","calendrier","label","tableau","fiche","reunions","contacts"];
+(function(){
+  const liste = document.getElementById("reu-liste");
+  const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch(e) { return null; } })();
+  const fin = new Date(ZOOM.valableJusquau + "T23:59:59-03:00");
+  REUNIONS.forEach(r => {
+    const d = new Date(r.date + "T" + r.heure + ":00-03:00");
+    const c = el("article","card" + (d < new Date(Date.now() - 2*3600e3) ? " passe" : ""));
+    c.appendChild(el("div","jour", d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",timeZone:"America/Argentina/Buenos_Aires"})));
+    c.appendChild(el("h3",null,r.titre));
+    c.appendChild(el("div","heure", r.heure.replace(":"," h ") + ", heure de Buenos Aires"));
+    if (tz && tz !== "America/Argentina/Buenos_Aires") {
+      try {
+        const loc = d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",timeZone:tz}).replace(":"," h ");
+        const jl = d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",timeZone:tz});
+        const jb = d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",timeZone:"America/Argentina/Buenos_Aires"});
+        c.appendChild(el("div","local","Chez vous : " + loc + (jl !== jb ? " le " + jl : "")));
+      } catch(e) {}
+    }
+    if (d <= fin) { const a = el("a","btn","Rejoindre sur Zoom"); a.href = ZOOM.lien; a.target = "_blank"; a.rel = "noopener"; const ac = el("div","actions"); ac.appendChild(a); c.appendChild(ac); }
+    liste.appendChild(c);
+  });
+  document.getElementById("zoom-id").textContent = ZOOM.id;
+  document.getElementById("zoom-code").textContent = ZOOM.code;
+  document.getElementById("zoom-lien").href = ZOOM.lien;
+})();
 (function(){
   const z = document.getElementById("cal-zone"), url = "https://view.genially.com/68a5c2e8805f0fe4595d3413";
   const lien = '<a class="btn primary" href="' + url + '" target="_blank" rel="noopener">Ouvrir le calendrier dans un nouvel onglet</a>';
