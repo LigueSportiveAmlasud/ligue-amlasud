@@ -192,7 +192,7 @@ footer{margin-top:40px;padding:22px 0 80px;border-top:1px solid var(--line);colo
 
 <section id="tableau" aria-labelledby="t-tab">
   <h2 id="t-tab">Tableau de bord</h2>
-  <p class="sub">Où en est chaque établissement, projet par projet : inscription, puis lien déposé (article ou vidéo).</p>
+  <p class="sub">Où en est chaque établissement, projet par projet : inscription, lien déposé (article ou vidéo), puis validation par la ligue.</p>
   <div class="legend" id="legend"></div>
   <div class="tablebox"><table>
     <thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody>
@@ -329,7 +329,7 @@ const ETABS = [
 ];
 /* ====== Fin de la partie à modifier ====== */
 
-const ST = {l:["Lien déposé","p-ok"], v:["Validé","p-ok"], p:["A participé","p-ok"], j:["JO certifiés","p-info"], r:["Sans référent","p-crit"], b:["Bilan reçu","p-info"], i:["Inscrit","p-wait"], n:["Ne participe pas","p-off"], "":["—","p-off"]};
+const ST = {l:["Lien déposé","p-info"], v:["Validé","p-ok"], p:["A participé","p-ok"], j:["JO certifiés","p-info"], r:["Sans référent","p-crit"], b:["Bilan reçu","p-info"], i:["Inscrit","p-wait"], n:["Ne participe pas","p-off"], "":["—","p-off"]};
 const fmt = d => new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
 const ouvertes = new Date() <= new Date(CONFIG.dateLimite+"T23:59:59");
 const el = (t,c,h) => {const e=document.createElement(t); if(c) e.className=c; if(h!=null) e.innerHTML=h; return e;};
@@ -443,7 +443,7 @@ CHALLENGES.forEach(c => {
 
 const legend = document.getElementById("legend");
 const COLS = CONFIG.afficherPoints ? CHALLENGES : CHALLENGES.filter(c => c.id !== "c0");
-(CONFIG.afficherPoints ? ["v","p","j","b","i","n","r"].filter(k => ETABS.some(e => Object.values(e[1]).includes(k))) : ["i","l"]).forEach(k => legend.appendChild(el("span","pill "+ST[k][1],ST[k][0])));
+(CONFIG.afficherPoints ? ["v","p","j","b","i","n","r"].filter(k => ETABS.some(e => Object.values(e[1]).includes(k))) : ["i","l","v"]).forEach(k => legend.appendChild(el("span","pill "+ST[k][1],ST[k][0])));
 const thead = document.getElementById("thead");
 thead.appendChild(el("th",null,"Établissement"));
 COLS.forEach(c => thead.appendChild(el("th",null,(c.num==="Défis"?"Défis des Jeux":c.num)+"<br><span class=\"max\">"+(c.id==="ec"?"":c.titre)+(CONFIG.afficherPoints&&c.max?" · "+c.max+" pts max":"")+"</span>")));
@@ -466,7 +466,7 @@ const lireCSV = t => { const out=[]; let row=[], cell="", q=false;
     if (q){ if (ch==='"'){ if (t[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=ch; }
     else if (ch==='"') q=true; else if (ch===','){row.push(cell);cell="";} else if (ch==='\n'){row.push(cell);out.push(row);row=[];cell="";} else if (ch!=='\r') cell+=ch; }
   if (cell||row.length){row.push(cell);out.push(row);} return out; };
-const statut = v => { v=(v||"").toLowerCase(); return v.includes("lien") ? "l" : v.includes("inscrit") ? "i" : ""; };
+const statut = v => { v=(v||"").toLowerCase(); return v.includes("valid") ? "v" : v.includes("lien") ? "l" : v.includes("inscrit") ? "i" : ""; };
 if (CONFIG.tableauCSV && !CONFIG.afficherPoints) {
   fetch(CONFIG.tableauCSV, {cache:"no-store"}).then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => {
     const rows = lireCSV(t), h = rows.findIndex(r => (r[0]||"").trim() === "Établissement");
